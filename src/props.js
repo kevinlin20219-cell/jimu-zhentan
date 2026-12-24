@@ -1,7 +1,7 @@
 // 玩具造型：积木贴图、小怪兽、帐篷、小鸭子、灯、投影墙、宝石、地上的玩具
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { COLORS, onWall } from './puzzle.js';
+import { COLORS, onWall, boardOf } from './puzzle.js';
 import { toy, wood, paint, cloth, plush, metal, glow, bake } from './materials.js';
 export { toy };
 
@@ -108,18 +108,20 @@ export function makeTable() {
   g.add(mesh(new THREE.TorusGeometry(3.06, 0.022, 8, 120), metal('#e6b04a'), [0, 0.004, 0], { rot: [Math.PI / 2, 0, 0], cast: false }));
   for (let i = 0; i < 32; i++) { const a = (i / 32) * Math.PI * 2; g.add(mesh(new THREE.SphereGeometry(0.052, 12, 8), metal('#f0c566'), [Math.sin(a) * 3.225, -0.17, Math.cos(a) * 3.225], { cast: false })); }
   bake(g);
-  const top = canvasTexture(1024, 1024, (c) => {
+  const grid = (size, scale) => canvasTexture(1024, 1024, (c) => {
     c.fillStyle = '#1b5a6d'; c.fillRect(0, 0, 1024, 1024);
     const lit = c.createRadialGradient(512, 512, 60, 512, 512, 512); lit.addColorStop(0, 'rgba(90,190,205,.3)'); lit.addColorStop(1, 'rgba(0,20,40,.28)'); c.fillStyle = lit; c.fillRect(0, 0, 1024, 1024);
-    const u = 1024 / 6.1;
+    const u = (1024 / 6.1) * scale, mid = (size - 1) / 2;
     c.translate(512, 512);
-    for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) {
-      c.fillStyle = (x + z) % 2 ? '#338297' : '#3c8fa5';
+    for (let x = -mid; x <= mid; x++) for (let z = -mid; z <= mid; z++) {
+      c.fillStyle = Math.abs(x + z) % 2 ? '#338297' : '#3c8fa5';
       c.beginPath(); c.roundRect((x - 0.47) * u, (z - 0.47) * u, 0.94 * u, 0.94 * u, 16); c.fill();
       c.strokeStyle = 'rgba(190,240,245,.35)'; c.lineWidth = 3; c.stroke();
     }
   });
-  g.add(mesh(new THREE.CircleGeometry(3.05, 72), cloth('#ffffff', { map: top, roughness: 0.8 }), [0, 0, 0], { rot: [-Math.PI / 2, 0, 0], cast: false }));
+  const maps = {}, face = mesh(new THREE.CircleGeometry(3.05, 72), cloth('#ffffff', { map: (maps[3] = grid(3, 1)), roughness: 0.8 }), [0, 0, 0], { rot: [-Math.PI / 2, 0, 0], cast: false });
+  g.add(face);
+  g.userData.board = ({ size, scale }) => { face.material.map = maps[size] ??= grid(size, scale); }; // 换成 3×3 或 4×4 的格子
   return g;
 }
 
@@ -135,11 +137,11 @@ export function makeDuck() {
 
 // ---------- 小怪兽 ----------
 
-export function makeMonster() {
+export function makeMonster({ skin = '#8b4fd6', sheen = '#e3b8ff', belly = '#d9b6ff', paw = '#6b34b5', spot = '#b98af0' } = {}) {
   const g = new THREE.Group(), body = new THREE.Group();
-  const fur = plush('#8b4fd6', { sheenColor: new THREE.Color('#e3b8ff') });
+  const fur = plush(skin, { sheenColor: new THREE.Color(sheen) });
   body.add(mesh(new THREE.SphereGeometry(0.62, 40, 32), fur, [0, 0.72, 0], { scale: [1, 1.08, 0.92] }));
-  body.add(mesh(new THREE.SphereGeometry(0.42, 32, 24), plush('#d9b6ff'), [0, 0.52, 0.27], { scale: [0.95, 0.9, 0.75], cast: false }));
+  body.add(mesh(new THREE.SphereGeometry(0.42, 32, 24), plush(belly), [0, 0.52, 0.27], { scale: [0.95, 0.9, 0.75], cast: false }));
   // 小偷眼罩
   body.add(mesh(new THREE.SphereGeometry(0.635, 40, 10, 0, Math.PI * 2, 1.02, 0.52), cloth('#2b1730', { side: THREE.DoubleSide }), [0, 0.72, 0], { scale: [1, 1.08, 0.92], cast: false }));
   const eyes = new THREE.Group();
@@ -155,12 +157,12 @@ export function makeMonster() {
   body.add(mesh(new THREE.ConeGeometry(0.035, 0.08, 10), '#ffffff', [0.06, 0.5, 0.6], { rot: [Math.PI, 0, 0], cast: false }));
   for (const s of [-1, 1]) {
     body.add(mesh(new THREE.ConeGeometry(0.11, 0.32, 18), '#ffc21a', [s * 0.3, 1.33, 0], { rot: [0, 0, -s * 0.35] }));
-    body.add(mesh(new THREE.CapsuleGeometry(0.13, 0.22, 6, 16), fur, [s * 0.63, 0.6, 0.1], { rot: [0.3, 0, s * 0.7] }), mesh(new THREE.SphereGeometry(0.155, 18, 14), plush('#6b34b5'), [s * 0.78, 0.46, 0.17]));
-    body.add(mesh(new THREE.SphereGeometry(0.17, 18, 14), plush('#6b34b5'), [s * 0.27, 0.12, 0.2], { scale: [1.25, 0.7, 1.75] }));
+    body.add(mesh(new THREE.CapsuleGeometry(0.13, 0.22, 6, 16), fur, [s * 0.63, 0.6, 0.1], { rot: [0.3, 0, s * 0.7] }), mesh(new THREE.SphereGeometry(0.155, 18, 14), plush(paw), [s * 0.78, 0.46, 0.17]));
+    body.add(mesh(new THREE.SphereGeometry(0.17, 18, 14), plush(paw), [s * 0.27, 0.12, 0.2], { scale: [1.25, 0.7, 1.75] }));
   }
   // 背面：小背鳍、斑点、尾巴、眼罩打的结
   for (const [y, z, r, k] of [[1.3, -0.3, -0.7, 1], [1.04, -0.5, -1.15, 1.15], [0.74, -0.59, -1.55, 1]]) body.add(mesh(new THREE.ConeGeometry(0.12 * k, 0.26 * k, 14), toy('#ffc21a'), [0, y, z], { rot: [r, 0, 0], scale: [0.5, 1, 1] }));
-  for (const [x, y, z, r] of [[-0.34, 0.6, -0.44, 0.09], [0.36, 0.52, -0.42, 0.11], [0.3, 1.22, -0.27, 0.07], [-0.27, 0.36, -0.42, 0.07]]) body.add(mesh(new THREE.SphereGeometry(r, 16, 12), plush('#b98af0'), [x, y, z], { scale: [1, 1, 0.45], rot: [0, Math.atan2(x, z), 0], cast: false }));
+  for (const [x, y, z, r] of [[-0.34, 0.6, -0.44, 0.09], [0.36, 0.52, -0.42, 0.11], [0.3, 1.22, -0.27, 0.07], [-0.27, 0.36, -0.42, 0.07]]) body.add(mesh(new THREE.SphereGeometry(r, 16, 12), plush(spot), [x, y, z], { scale: [1, 1, 0.45], rot: [0, Math.atan2(x, z), 0], cast: false }));
   body.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.3, -0.42], [0.1, 0.2, -0.72], [0.36, 0.26, -0.88], [0.5, 0.5, -0.8]].map((v) => new THREE.Vector3(...v))), 20, 0.075, 12), fur), mesh(new THREE.ConeGeometry(0.15, 0.26, 16), toy('#ffc21a'), [0.55, 0.62, -0.76], { rot: [0.15, 0, -0.35], scale: [1, 1, 0.6] }));
   body.add(mesh(new THREE.SphereGeometry(0.08, 14, 10), cloth('#3a2142'), [0.17, 0.9, -0.58]));
   for (const s of [-1, 1]) body.add(mesh(new RoundedBoxGeometry(0.13, 0.36, 0.03, 2, 0.012), cloth('#3a2142'), [0.17 + s * 0.09, 0.73, -0.64], { rot: [0.25, 0, s * 0.35] }));
@@ -255,7 +257,7 @@ export function makeWall(kind) {
 
   // lit=false 时是一块暗幕布
   inner.userData.paint = ({ cubes = [], gems = [], lit = false, grid = true }) => {
-    const c = cv.getContext('2d'), u = 768 / 3.1;
+    const c = cv.getContext('2d'), { scale, size } = boardOf(cubes), U = 768 / 3.1, u = U * scale; // u：一块积木在幕布上有多大
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = lit ? '#ffedb0' : '#4b3a63'; c.fillRect(0, 0, 768, 768);
     if (!lit) { // 没亮的幕布：竖着的布褶，四周暗一点
@@ -266,22 +268,22 @@ export function makeWall(kind) {
       glow.addColorStop(0, '#fff9dc'); glow.addColorStop(1, '#ffd877');
       c.fillStyle = glow; c.fillRect(0, 0, 768, 768);
       // 侧墙转了 90 度，画面的左右和 z 相反
-      const cell = (q) => [((kind === 'back' ? q.x : -q.z) + 1.05) * u, (3.1 - q.y - 1) * u];
+      const cell = (q) => [((kind === 'back' ? q.x : -q.z) - 0.5) * u + 1.55 * U, 3.1 * U - (q.y + 1) * u];
       c.fillStyle = c.shadowColor = '#54407a'; c.shadowBlur = 9;
       const done = new Set();
       for (const q of cubes) { if (done.has(onWall(q, kind))) continue; done.add(onWall(q, kind)); const [x, y] = cell(q); c.fillRect(x - 1, y - 1, u + 2, u + 2); }
       c.shadowBlur = 0;
       if (grid) {
         c.strokeStyle = 'rgba(120,80,40,.28)'; c.lineWidth = 4;
-        for (let i = 0; i <= 3; i++) { const a = (i + 0.05) * u, b = (i + 0.1) * u; c.beginPath(); c.moveTo(a, 0); c.lineTo(a, 768); c.moveTo(0, b); c.lineTo(768, b); c.stroke(); }
+        for (let i = 0; i <= size; i++) { const a = 1.55 * U + (i - size / 2) * u, b = 3.1 * U - i * u; c.beginPath(); c.moveTo(a, 0); c.lineTo(a, 768); c.moveTo(0, b); c.lineTo(768, b); c.stroke(); }
       }
       const spots = new Map(gems.map((q) => [onWall(q, kind), q])); // 两颗在同一条线上，只有一个光点
       for (const q of spots.values()) {
         const [x, y] = cell(q);
-        c.setTransform(1, 0, 0, 1, 0, 0); c.translate(x + u / 2, y + u / 2);
-        const s = c.createRadialGradient(0, 0, 10, 0, 0, u * 0.62);
+        c.setTransform(1, 0, 0, 1, 0, 0); c.translate(x + u / 2, y + u / 2); c.scale(scale, scale);
+        const s = c.createRadialGradient(0, 0, 10, 0, 0, U * 0.62);
         s.addColorStop(0, '#d8fbff'); s.addColorStop(0.45, '#25d5ff'); s.addColorStop(1, 'rgba(37,213,255,0)');
-        c.fillStyle = s; c.fillRect(-u * 0.62, -u * 0.62, u * 1.24, u * 1.24);
+        c.fillStyle = s; c.fillRect(-U * 0.62, -U * 0.62, U * 1.24, U * 1.24);
         c.fillStyle = '#ffffff'; c.strokeStyle = '#0b7fb0'; c.lineWidth = 9; c.lineJoin = 'round';
         c.beginPath(); c.moveTo(-34, -40); c.lineTo(34, -40); c.lineTo(64, -6); c.lineTo(0, 62); c.lineTo(-64, -6); c.closePath(); c.fill(); c.stroke();
         c.beginPath(); c.moveTo(-64, -6); c.lineTo(64, -6); c.moveTo(-20, -6); c.lineTo(0, 62); c.lineTo(20, -6); c.stroke();
@@ -337,12 +339,12 @@ export function makeLamp(kind) {
 
 // 从墙上的光点穿过整堆积木的光柱
 export function makeRay(gem, kind) {
-  const L = 6.2;
+  const { scale } = boardOf([gem]), L = 6.2 / scale;
   const m = new THREE.Mesh(
     new THREE.BoxGeometry(...(kind === 'back' ? [0.5, 0.5, L] : [L, 0.5, 0.5])),
     new THREE.MeshBasicMaterial({ color: '#25d5ff', transparent: true, opacity: 0.34, depthTest: false, depthWrite: false }));
   m.position.set(gem.x, gem.y + 0.5, gem.z);
-  m.position[kind === 'back' ? 'z' : 'x'] = -WALL + L / 2;
+  m.position[kind === 'back' ? 'z' : 'x'] = -WALL / scale + L / 2;
   m.renderOrder = 4;
   return m;
 }

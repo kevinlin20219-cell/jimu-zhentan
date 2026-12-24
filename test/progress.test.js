@@ -4,15 +4,15 @@ import * as G from '../src/progress.js';
 
 test('每章六关、每关一件不重复的玩具，满星正好是最高等级', () => {
   const ids = G.CHAPTERS.flatMap((c) => { assert.equal(G.TOYS[c].length, G.LEVELS); return G.TOYS[c].map(([id]) => id); });
-  assert.equal(new Set(ids).size, 24);
+  assert.equal(new Set(ids).size, 30);
   assert.equal(G.RANKS.at(-1)[0], G.CHAPTERS.length * G.LEVELS * 3);
 });
 test('坏存档、旧存档都能读', () => {
-  const empty = { chick: [], fox: [], owl: [], dragon: [] };
+  const empty = { chick: [], fox: [], owl: [], dragon: [], king: [] };
   for (const raw of [undefined, null, 'x', [], {}, { chick: 'abc' }, { chick: null }]) assert.deepEqual(G.tidy(raw), empty);
-  assert.deepEqual(G.tidy({ chick: [3, 0, 9, 2], fox: [1, 2, 3, 1, 2, 3, 3], owl: [null, 3] }), { chick: [3, 0], fox: [1, 2, 3, 1, 2, 3], owl: [], dragon: [] });
+  assert.deepEqual(G.tidy({ chick: [3, 0, 9, 2], fox: [1, 2, 3, 1, 2, 3, 3], owl: [null, 3] }), { chick: [3, 0], fox: [1, 2, 3, 1, 2, 3], owl: [], dragon: [], king: [] });
 });
-test('四章都能直接开始，章内按顺序解锁，零星也能过关', () => {
+test('五章都能直接开始，章内按顺序解锁，零星也能过关', () => {
   const p = G.tidy();
   for (const c of G.CHAPTERS) { assert.ok(G.isOpen(p, c, 0)); assert.ok(!G.isOpen(p, c, 1)); }
   assert.throws(() => G.record(p, 'fox', 2, 3));
@@ -43,10 +43,11 @@ test('六关以后一直有下一关，只涨关数，不加星', () => {
   G.recordMore(p, more, 'fox', 8); // 重玩前面的，不会倒退
   assert.equal(G.currentLevel(p, more, 'fox'), 40);
   assert.equal(G.allStars(p), stars);
-  assert.deepEqual(G.tidyMore({ chick: -1, fox: 2.5, owl: 'x', dragon: 3 }), { chick: 0, fox: 0, owl: 0, dragon: 3 });
+  assert.deepEqual(G.tidyMore({ chick: -1, fox: 2.5, owl: 'x', dragon: 3 }), { chick: 0, fox: 0, owl: 0, dragon: 3, king: 0 });
 });
 test('等级进度', () => {
   assert.deepEqual(G.rankOf(0), { name: '见习侦探', from: 0, next: '小侦探', to: 6 });
   assert.equal(G.rankOf(17).name, '小侦探');
-  assert.equal(G.rankOf(72).next, null);
+  assert.equal(G.rankOf(72).name, '最强大脑');
+  assert.equal(G.rankOf(90).next, null);
 });

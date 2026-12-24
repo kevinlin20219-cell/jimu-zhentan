@@ -1,5 +1,5 @@
 import { Stage } from './stage.js';
-import { TIERS, HOME_YAW, makeCase, blockRange, lampSuspects, visibility, key } from './puzzle.js';
+import { TIERS, HOME_YAW, makeCase, blockRange, blocksAt, lampSuspects, visibility, key } from './puzzle.js';
 import { makeOwnCase, OPPONENTS } from './maker.js';
 import { ICONS } from './animals.js';
 import { makeLetters, canWrite } from './letters.js';
@@ -307,7 +307,7 @@ async function play(tierId, level) {
   const tier = TIERS[tierId], log = [];
   try {
     screen('game'); markStep(0); clean();
-    const k = (current = makeCase(tierId, G.caseOf(level), { offset: save.tune[tierId] ?? 0 }));
+    const k = (current = makeCase(tierId, G.caseOf(level), { offset: save.tune[tierId] ?? 0, blocks: blocksAt(tierId, level, save.tune[tierId] ?? 0) }));
     say(`${tier.name}第 ${level + 1} 关，开始！`); acts();
     stage.turnTo(HOME_YAW, 400);
     stage.frameTo('close', 700, insets());
@@ -396,13 +396,14 @@ function finish(tierId, level, log, got = null) {
   if (got) drawRank($('rank'), got.rank);
   else $('rank').replaceChildren(node('p', 'up', `${TIERS[tierId].name}第 ${level + 1} 关，过关！`));
   const old = save.tune[tierId] ?? 0, who = TIERS[tierId].name;
-  $('rnote').textContent = `${who}现在用 ${rangeText(tierId, old)} 块积木`;
+  const amount = (o) => `${TIERS[tierId].climb ? blocksAt(tierId, level + 1, o) : rangeText(tierId, o)} 块`; // 下一关用几块
+  $('rnote').textContent = TIERS[tierId].climb ? `这一关用了 ${current.cubes.length} 块积木，下一关 ${amount(old)}` : `${who}现在用 ${rangeText(tierId, old)} 块积木`;
   $('tune').replaceChildren(...[[-1, '太难了'], [0, '刚刚好'], [1, '太简单']].map(([d, text]) => {
     const b = button(text, () => {
       const o = Math.max(-2, Math.min(3, old + d));
       save.tune[tierId] = o; store();
       for (const x of $('tune').children) x.setAttribute('aria-pressed', x === b);
-      $('rnote').textContent = d ? `记下了，${who}下一关用 ${rangeText(tierId, o)} 块积木` : '记下了，下一关保持这个难度';
+      $('rnote').textContent = d ? `记下了，${who}下一关用 ${amount(o)}积木` : '记下了，下一关保持这个难度';
     }, '');
     return b;
   }));
@@ -419,7 +420,7 @@ function openMap(tierId) {
     const b = button('', () => play(tierId, i), `level${won ? ' won' : ''}${done[i] === 3 ? ' gold' : ''}${open && !won ? ' now' : ''}`);
     b.disabled = !open;
     b.setAttribute('aria-label', `第 ${i + 1} 关，${won ? `${done[i]} 颗星，玩具是${name}` : open ? '还没玩过' : '还没解锁'}`);
-    b.append(node('i', '', String(i + 1)), toyImg(id), won ? starRow(done[i]) : node('small', '', open ? '来挑战' : '未解锁'));
+    b.append(node('i', '', String(i + 1)), toyImg(id), won ? starRow(done[i]) : node('small', '', TIERS[tierId].climb ? `${blocksAt(tierId, i, save.tune[tierId] ?? 0)} 块` : open ? '来挑战' : '未解锁'));
     return b;
   }));
   const medal = node('div', `medal${G.hasMedal(levels, tierId) ? '' : ' none'}`, toyImg(tierId), node('p', '', G.hasMedal(levels, tierId) ? `${who}奖章到手！${G.chapterStars(levels, tierId)} / 18 颗星。后面还有关卡，想玩多少关都行` : `六关都过，就能得到${who}奖章。现在 ${G.chapterStars(levels, tierId)} / 18 颗星`));

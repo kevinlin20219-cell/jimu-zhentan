@@ -1,6 +1,6 @@
 // 3D 舞台：场景、镜头、动画、点击
 import * as THREE from 'three';
-import { CAMERA, HOME_YAW, key, onWall } from './puzzle.js';
+import { CAMERA, HOME_YAW, key, onWall, boardOf } from './puzzle.js';
 import * as P from './props.js';
 import { Look, makeEnvironment } from './look.js';
 import { wood, paint, metal, glow, bake } from './materials.js';
@@ -88,7 +88,9 @@ export class Stage {
     this.duck = P.makeDuck();
     const a = -HOME_YAW;
     this.duck.position.set(Math.sin(a) * 2.7, 0, Math.cos(a) * 2.7); this.duck.rotation.y = a + 0.5;
-    this.table.add(P.makeTable(), this.blocks, this.targets, this.extras, this.duck);
+    this.board = new THREE.Group(); this.board.add(this.blocks, this.targets, this.extras); // 大底板时整个缩小
+    this.tabletop = P.makeTable();
+    this.table.add(this.tabletop, this.board, this.duck);
     s.add(this.table);
 
     this.rig = new THREE.Group(); // 不跟圆台转的东西
@@ -178,7 +180,7 @@ export class Stage {
     m.body.scale.set(1 - breath, 1 + breath, 1 - breath);
     m.eyes.scale.y = this.time % 3.4 < 0.12 ? 0.1 : 1;
     for (const g of this.gems.children) { g.userData.stone.rotation.y += dt * 1.6; g.userData.sparks.forEach((k, i) => { const v = STILL.matches ? 0.8 : Math.max(0, Math.sin(this.time * 3.1 + i * 1.7)); k.scale.setScalar(k.userData.k * (0.25 + v) + 0.001); k.material.rotation = this.time * 0.4 + i; }); }
-    if (!STILL.matches && !this.calm && this.toys.visible) this.train.userData.run((this.trainAt = (this.trainAt ?? 2.4) - dt * 0.22));
+    if (!STILL.matches && !this.calm && this.toys.visible) this.train.userData.run((this.trainAt = (this.trainAt ?? 2.4) + dt * 0.22));
     if (this.lobby.visible) this.moveLobby();
     if (!STILL.matches) this.dust.position.set(Math.sin(this.time * 0.11) * 0.7, Math.sin(this.time * 0.17) * 0.4, Math.cos(this.time * 0.09) * 0.6);
     this.moveConfetti(dt);
@@ -259,8 +261,8 @@ export class Stage {
   makeLobby() {
     const g = new THREE.Group();
     this.heroes = Object.entries(ANIMALS).map(([id, [, color]], i) => {
-      const h = new THREE.Group(), animal = makeAnimal(id), name = makeLetters({ chick: '小鸡', fox: '狐狸', owl: '猫头鹰', dragon: '神龙' }[id], { size: 0.74, back: '#40204a', edge: 0.085, depth: 0.1, shine: 0.5 });
-      if (id === 'owl') name.scale.setScalar(0.74);
+      const h = new THREE.Group(), animal = makeAnimal(id), name = makeLetters({ chick: '小鸡', fox: '狐狸', owl: '猫头鹰', dragon: '神龙', king: '怪兽王' }[id], { size: 0.74, back: '#40204a', edge: 0.085, depth: 0.1, shine: 0.5 });
+      if (id === 'owl' || id === 'king') name.scale.setScalar(0.74);
       const flat = { rot: [Math.PI / 2, 0, 0] }, stand = new THREE.Group();
       stand.add(P.mesh(new THREE.CylinderGeometry(1.04, 1.1, 0.14, 64), wood('#8a5633'), [0, 0.07, 0]), P.mesh(new THREE.CylinderGeometry(0.93, 0.99, 0.52, 64), paint(color), [0, 0.38, 0]), P.mesh(new THREE.CylinderGeometry(0.97, 0.97, 0.09, 64), paint('#fff0d6'), [0, 0.66, 0]), P.mesh(new THREE.TorusGeometry(0.97, 0.045, 12, 64), paint('#fff6e6'), [0, 0.68, 0], flat), P.mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.02, 64), paint(color), [0, 0.71, 0]), P.mesh(new THREE.TorusGeometry(1.0, 0.028, 10, 64), metal('#efc05a'), [0, 0.16, 0], flat), P.mesh(new THREE.TorusGeometry(0.955, 0.022, 10, 64), metal('#efc05a'), [0, 0.6, 0], flat));
       bake(stand); h.add(stand);
@@ -287,8 +289,8 @@ export class Stage {
     this.pile.visible = tall;
     // 竖屏排成前后两排，动物能大一些
     this.heroes.forEach((h, i) => {
-      const x = tall ? (i % 2 ? 1 : -1) * (i < 2 ? 2.05 : 1.75) : (i - 1.5) * (this.small ? 3.9 : 2.85);
-      h.position.set(x, FLOOR, tall ? (i < 2 ? -2.6 : 5.2) : 4.9 - Math.abs(x) * 0.12); h.rotation.y = -x * 0.05; h.userData.name.visible = !this.small; h.scale.setScalar(tall ? (i < 2 ? 1.42 : 1.12) : this.small ? 1.2 : 1);
+      const x = tall ? (i < 2 ? (i - 0.5) * 4.1 : (i - 3) * 2.32) : (i - 2) * (this.small ? 3.25 : 2.4);
+      h.position.set(x, FLOOR, tall ? (i < 2 ? -2.6 : 5.2) : 4.9 - Math.abs(x) * 0.12); h.rotation.y = -x * 0.05; h.userData.name.visible = !this.small; h.scale.setScalar(tall ? (i < 2 ? 1.42 : 0.92) : this.small ? 1.12 : 0.96);
     });
     this.titleLetters.position.set(0, tall ? 6.7 : 6.1, tall ? -1.5 : 0.5);
     this.titleLetters.scale.setScalar(tall ? 1.5 : 2);
@@ -339,7 +341,7 @@ export class Stage {
 
   spotView(spot) {
     const a = (spot * Math.PI) / 4 + HOME_YAW;
-    const top = Math.max(...[...this.cubes.keys()].map((k) => +k.split(',')[1])) + 1, h = 0.95 + top * 0.45;
+    const top = (Math.max(...[...this.cubes.keys()].map((k) => +k.split(',')[1])) + 1) * this.board.scale.y, h = 0.95 + top * 0.45;
     return { pos: new THREE.Vector3(Math.sin(a) * 6.4, 1.9, Math.cos(a) * 6.4), look: new THREE.Vector3(0, top * 0.45, 0), w: h * 1.27, h };
   }
   flyToSpot(spot, insets) {
@@ -377,6 +379,7 @@ export class Stage {
   setCubes(list, { drop = false } = {}) {
     for (const g of this.cubes.values()) { this.blocks.remove(g); g.userData.body.material.dispose(); }
     this.cubes.clear();
+    const board = boardOf(list); this.board.scale.setScalar(board.scale); this.tabletop.userData.board(board);
     const jobs = [...list].sort((a, b) => a.y - b.y).map((q, i) => {
       const g = P.makeCube(q);
       this.cubes.set(key(q), g); this.blocks.add(g);
@@ -432,10 +435,11 @@ export class Stage {
     await Promise.all(keys.map((k, i) => {
       const g = this.cubes.get(k), p = g.userData.home, gem = P.makeGem(), side = (i - (keys.length - 1) / 2) * (keys.length > 2 ? 1.5 : 2.1), yaw = this.table.rotation.y;
       const goal = new THREE.Vector3(side, 3.75, 0.6).applyAxisAngle(new THREE.Vector3(0, 1, 0), -yaw); // 在镜头前左右排开
-      gem.position.copy(p); gem.scale.setScalar(0.2); this.gems.add(gem);
+      const from = p.clone().multiplyScalar(this.board.scale.x);
+      gem.position.copy(from); gem.scale.setScalar(0.2); this.gems.add(gem);
       return this.tween(900, (e, t) => {
         g.scale.setScalar(Math.max(0.001, 1 - t * 1.6));
-        gem.position.lerpVectors(p, goal, e); gem.scale.setScalar(0.2 + e * 1.15);
+        gem.position.lerpVectors(from, goal, e); gem.scale.setScalar(0.2 + e * 1.15);
       }, { ease: ease.out, delay: i * 260 });
     }));
     this.burst();

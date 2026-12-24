@@ -141,6 +141,7 @@ body:is([data-screen=map], [data-screen=toy]) #steps { visibility: hidden; }
 .cabinet { padding: 8px 10px 0; border-radius: 18px; background: linear-gradient(#8b5532, #a5683f); box-shadow: inset 0 0 0 5px #c98d52, inset 0 8px 18px rgba(50, 20, 5, .55); }
 .shelf { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 6px 6px 0; border-bottom: 9px solid #d9a066; box-shadow: 0 4px 5px rgba(50, 20, 5, .4); }
 .shelf:last-child { border-color: transparent; box-shadow: none; }
+.cabinet .toy { max-width: 62px; margin: auto; }
 .prize { padding: 3px; border-radius: 12px; background: none; }
 .prize.none { filter: none; }
 .prize.none .toy { filter: brightness(0) opacity(.34); }

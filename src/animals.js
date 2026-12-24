@@ -1,7 +1,7 @@
 // 四个档位的动物，都站在原点、脸朝 +z，高约 1.7
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { mesh } from './props.js';
+import { mesh, makeMonster } from './props.js';
 import { toy, wood, paint, cloth, plush, metal, glow, bake } from './materials.js';
 
 const ball = (r, c, pos, scale, opt = {}) => mesh(new THREE.SphereGeometry(r, opt.seg ?? (r > 0.25 ? 28 : r > 0.12 ? 20 : 14), Math.round((opt.seg ?? (r > 0.25 ? 28 : r > 0.12 ? 20 : 14)) * 0.72)), c, pos, { scale, ...opt });
@@ -123,7 +123,25 @@ function dragon() {
   return bake(g);
 }
 
-export const ANIMALS = { chick: [chick, '#e98240'], fox: [fox, '#3a93a8'], owl: [owl, '#e9b03c'], dragon: [dragon, '#cf4338'] };
+function king() { // 小怪兽的老大：皇冠、红披风、权杖
+  const g = new THREE.Group(), m = makeMonster({ skin: '#3f56c9', sheen: '#b9c8ff', belly: '#b7c6ff', paw: '#2b3a96', spot: '#7f93ee' });
+  m.remove(m.userData.shadow); m.scale.setScalar(1.28); g.add(m);
+  const crown = new THREE.Group(), band = mesh(new THREE.CylinderGeometry(0.4, 0.36, 0.2, 40, 1, true), metal(GOLD, { side: THREE.DoubleSide }), [0, 0, 0]);
+  crown.add(band, ring(0.36, 0.035, metal(GOLD), [0, -0.1, 0], { rot: [Math.PI / 2, 0, 0] }), ring(0.4, 0.03, metal(GOLD), [0, 0.1, 0], { rot: [Math.PI / 2, 0, 0] }), ball(0.34, cloth('#b8322a'), [0, 0.02, 0], [1, 0.7, 1]));
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2, x = Math.sin(a) * 0.4, z = Math.cos(a) * 0.4; crown.add(cone(0.1, 0.3, metal(GOLD), [x, 0.22, z], [0, 0, 0]), ball(0.052, toy(i % 2 ? '#3bb0e8' : '#e5383b', { roughness: 0.05, clearcoat: 1 }), [x, 0.39, z])); }
+  crown.position.set(0, 1.86, 0); crown.rotation.set(0.06, 0, -0.1); g.add(crown);
+  // 披风：背后一整片，领口有白毛边
+  const geo = new THREE.CylinderGeometry(0.62, 1.12, 1.3, 40, 8, true, Math.PI * 0.62, Math.PI * 0.76), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getX(i), p.getZ(i)), k = 1 + 0.05 * Math.sin(a * 11) * (0.65 - p.getY(i)); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
+  geo.computeVertexNormals();
+  g.add(mesh(geo, cloth('#c8302b', { side: THREE.DoubleSide }), [0, 0.74, -0.02]));
+  for (let i = 0; i < 13; i++) { const a = Math.PI * (0.56 + (i / 12) * 0.88); g.add(ball(0.12, plush('#fff4e2'), [Math.sin(a) * 0.7, 1.36, Math.cos(a) * 0.64 - 0.02], undefined, { seg: 14 })); }
+  // 右手的权杖
+  g.add(mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.5, 16), metal(GOLD), [1.08, 0.82, 0.36], { rot: [0.05, 0, -0.08] }), ball(0.15, toy('#e5383b', { roughness: 0.05, clearcoat: 1 }), [1.14, 1.66, 0.4]), ring(0.13, 0.03, metal(GOLD), [1.135, 1.54, 0.395], { rot: [Math.PI / 2, 0, 0] }));
+  return g;
+}
+
+export const ANIMALS = { chick: [chick, '#e98240'], fox: [fox, '#3a93a8'], owl: [owl, '#e9b03c'], dragon: [dragon, '#cf4338'], king: [king, '#6a4bb0'] };
 export const makeAnimal = (id) => ANIMALS[id][0]();
 
 // ---------- 图标用的小模型 ----------

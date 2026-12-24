@@ -7,13 +7,15 @@ export function checkTier(id, n = 15) {
   test(`${id}：每个案子都公平、答案唯一`, () => {
     const tier = P.TIERS[id];
     let worst = 0, fewer = 0, total = 0;
-    for (const offset of [-2, -1, 0, 1, 2, 3]) for (const i of [0, 1]) for (let s = 0; s < n; s++) {
+    const list = tier.climb // 怪兽王按关数测：第 1～10 关，加上点过“太难 / 太简单”的
+      ? [-2, 0, 3].flatMap((offset) => Array.from({ length: 10 }, (_, level) => [offset, level < 3 ? 0 : 1, P.blocksAt(id, level, offset)]))
+      : [-2, -1, 0, 1, 2, 3].flatMap((offset) => [[offset, 0, P.blocksAt(id, 0, offset)], [offset, 1, P.blocksAt(id, 5, offset)]]);
+    for (const [offset, i, want] of list) for (let s = 0; s < n; s++) {
       const t = performance.now();
-      const k = P.makeCase(id, i, { offset, seed: s * 7919 + i });
+      const k = P.makeCase(id, i, { offset, blocks: want, seed: s * 7919 + i });
       worst = Math.max(worst, performance.now() - t); total++;
-      const [lo, hi] = P.blockRange(id, offset), want = i ? hi : lo;
       if (k.cubes.length < want) fewer++;
-      assert.ok(k.cubes.length <= want && k.cubes.length >= want - 2, `${offset} ${i} 要 ${want} 块，只有 ${k.cubes.length} 块`);
+      assert.ok(k.cubes.length <= want && k.cubes.length >= want - (tier.tight ? 0 : 2), `${offset} ${i} 要 ${want} 块，只有 ${k.cubes.length} 块`);
       for (const cubes of [k.cubes, k.change.cubes]) {
         assert.ok(P.isStable(cubes) && P.isConnected(cubes));
         assert.equal(new Set(cubes.map(P.key)).size, cubes.length);

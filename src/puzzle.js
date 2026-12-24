@@ -1,5 +1,6 @@
 // 出题逻辑：不依赖画面，可以单独测试。
 // 坐标：x、z ∈ {-1,0,1}，y ∈ {0,1,2}，每块积木 {x,y,z,c}，c 是颜色编号。
+// 第五章用大底板：4×4 格、最高四层，x、z ∈ {-1.5,-0.5,0.5,1.5}，积木按 scale 缩小，占的地方和小底板差不多。
 
 export const COLORS = [
   { name: '红色', hex: '#e2242c', icon: 'heart' },
@@ -15,6 +16,9 @@ export const COLORS = [
 // 画面里的相机固定不动，转的是圆台。出题时用同一个相机位置判断“看不看得见”。
 export const CAMERA = [0, 10.4, 13];
 export const HOME_YAW = (-35 * Math.PI) / 180;
+
+const SMALL = { size: 3, reach: 1, layers: 3, scale: 1 }, BIG = { size: 4, reach: 1.5, layers: 4, scale: 0.775 };
+export const boardOf = (cubes) => (cubes.length && cubes[0].x % 1 ? BIG : SMALL); // 坐标带半格的就是大底板
 
 const deg = (d) => (d * Math.PI) / 180;
 
@@ -46,11 +50,18 @@ export const TIERS = {
     look: { photo: 12, lamp: 25, change: 10 },
   },
   dragon: {
-    name: '神龙', who: '最强大脑', blocks: [10, 11], colors: 2, distinct: false,
+    name: '神龙', who: '最强大脑', blocks: [10, 12], colors: 2, distinct: false,
     spots: ALL, photo: [[3, 4, 5, 6, 7], [3, 4, 5, 6]],
     lampBoth: false, lampTurns: [90, -90, 180], lamp: [{ gems: 3, pairing: true, decoys: 1 }, { gems: 3, pairing: true, decoys: 1 }], turns: ANY_TURN, marker: false,
     changes: [['move', 'move'], ['move', 'move', 'recolor']], changesHard: [['move', 'move', 'recolor'], ['move', 'move', 'move']], seen: 0.1,
-    look: { photo: 10, lamp: 22, change: 8 },
+    look: { photo: 10, lamp: 22, change: 8 }, tight: true,
+  },
+  king: { // 第一关 13 块，每关多一块，到 20 块为止
+    name: '怪兽王', who: '超级难', blocks: [13, 20], colors: 2, distinct: false, big: true, climb: true,
+    spots: ALL, photo: [[3, 4, 5, 6, 7], [3, 4, 5, 6]],
+    lampBoth: false, lampTurns: [90, -90, 180], lamp: [{ gems: 3, pairing: true, decoys: 1 }, { gems: 4, pairing: true, decoys: 1 }], turns: ANY_TURN, marker: false,
+    changes: [['move', 'move', 'recolor'], ['move', 'move', 'move']], changesHard: [['move', 'move', 'move'], ['move', 'move', 'move', 'recolor']], seen: 0.1,
+    look: { photo: 12, lamp: 28, change: 15 }, tight: true,
   },
 };
 
@@ -72,8 +83,8 @@ const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 
 
 // ---------- 看得见多少 ----------
 
-export function localCamera(yaw) {
-  const [X, Y, Z] = CAMERA;
+export function localCamera(yaw, scale = 1) { // 以积木的边长为单位
+  const [X, Y, Z] = CAMERA.map((v) => v / scale);
   const c = Math.cos(yaw), s = Math.sin(yaw);
   return [X * c - Z * s, Y, X * s + Z * c];
 }
@@ -97,8 +108,8 @@ function blocked(p, cam, q) {
 
 // 返回 0～1：这块积木朝向相机的面积里，没被别的积木挡住的比例。
 export function visibility(cube, cubes, yaw) {
-  const cam = localCamera(yaw);
-  const others = cubes.filter((q) => key(q) !== key(cube));
+  const cam = localCamera(yaw, boardOf([cube]).scale);
+  const others = cubes.filter((q) => q.x !== cube.x || q.y !== cube.y || q.z !== cube.z);
   const center = [cube.x, cube.y + 0.5, cube.z];
   const N = 5;
   let total = 0, seen = 0;
@@ -122,10 +133,10 @@ export function visibility(cube, cubes, yaw) {
 // ---------- 搭积木 ----------
 
 function openSpots(cubes) {
-  const has = toMap(cubes), out = new Map();
+  const has = toMap(cubes), out = new Map(), { reach, layers } = boardOf(cubes);
   for (const q of cubes) for (const [dx, dy, dz] of SIDES) {
     const p = { x: q.x + dx, y: q.y + dy, z: q.z + dz };
-    if (Math.abs(p.x) > 1 || Math.abs(p.z) > 1 || p.y < 0 || p.y > 2) continue;
+    if (Math.abs(p.x) > reach || Math.abs(p.z) > reach || p.y < 0 || p.y >= layers) continue;
     if (has.has(key(p))) continue;
     if (p.y > 0 && !has.has(key({ ...p, y: p.y - 1 }))) continue; // 不能悬空
     out.set(key(p), p);
@@ -151,10 +162,14 @@ export function isConnected(cubes) {
 }
 
 function build(rng, count, tier) {
-  let cubes = [{ x: 0, y: 0, z: 0 }];
+  const mid = tier.big ? 0.5 : 0;
+  let cubes = [{ x: -mid, y: 0, z: -mid }];
   while (cubes.length < count) {
-    const open = openSpots(cubes);
-    cubes.push(pick(rng, open.flatMap((p) => (p.y ? [p, p] : [p]))));
+    const open = shuffle(rng, openSpots(cubes).flatMap((p) => (p.y ? [p, p] : [p])));
+    // 积木多的时候随手乱搭几乎总有被挡住的，所以边搭边看，会挡住别人的位置就不放
+    const p = tier.tight ? open.find((o) => { const next = [...cubes, o]; return next.every((q) => visibility(q, next, HOME_YAW) >= tier.seen); }) : open[0];
+    if (!p) return null;
+    cubes.push(p);
   }
   const palette = COLORS.map((_, i) => i).sort(() => rng() - 0.5).slice(0, tier.colors);
   cubes = cubes.map((q, i) => ({ ...q, c: tier.distinct ? palette[i % palette.length] : pick(rng, palette) }));
@@ -337,12 +352,12 @@ export function buildProblem(cubes) {
 // 藏在 q 里的宝石会在两面墙上各亮一个光点。光点不能被积木挡住，不然怎么看都看不全
 const SPOT_WALL = 3.7, SPOT_R = 0.26, spotOk = 0.7;
 export function spotVisibility(q, cubes) {
-  const cam = localCamera(HOME_YAW), N = 5;
+  const { scale } = boardOf([q]), cam = localCamera(HOME_YAW, scale), wall = SPOT_WALL / scale, N = 5;
   return Math.min(...['back', 'side'].map((kind) => {
     let seen = 0;
     for (let a = 0; a < N; a++) for (let b = 0; b < N; b++) {
       const u = ((a + 0.5) / N - 0.5) * 2 * SPOT_R, y = q.y + 0.5 + ((b + 0.5) / N - 0.5) * 2 * SPOT_R;
-      const p = kind === 'back' ? [q.x + u, y, -SPOT_WALL] : [-SPOT_WALL, y, q.z + u];
+      const p = kind === 'back' ? [q.x + u, y, -wall] : [-wall, y, q.z + u];
       if (!cubes.some((o) => blocked(p, cam, o))) seen++;
     }
     return seen / (N * N);
@@ -373,21 +388,28 @@ export function placeChange(before, after, notes, tier) {
 
 // ---------- 一整个案子 ----------
 
-const MAX_BLOCKS = 12; // 再多就一定有积木被完全挡住，题目不公平
+// 小底板放到 12 块，再多就一定有积木被完全挡住；大底板放 13～20 块
 export function blockRange(tierId, offset = 0) {
-  const [lo, hi] = TIERS[tierId].blocks;
-  const clamp = (n) => Math.max(4, Math.min(MAX_BLOCKS, n));
+  const { blocks: [lo, hi], climb } = TIERS[tierId];
+  const clamp = (n) => (climb ? Math.max(lo, Math.min(hi, n)) : Math.max(4, Math.min(12, n)));
   return [clamp(lo + offset), clamp(hi + offset)];
 }
+// 第 level 关（从 0 数起）用几块积木：前几章前三关用少的、后面用多的，怪兽王每关多一块
+export function blocksAt(tierId, level, offset = 0) {
+  const [lo, hi] = blockRange(tierId, offset), [least, most] = TIERS[tierId].blocks;
+  return TIERS[tierId].climb ? Math.max(least, Math.min(most, least + level + offset)) : level < 3 ? lo : hi;
+}
 
-export function makeCase(tierId, caseIndex, { offset = 0, seed = Math.floor(Math.random() * 2 ** 32) } = {}) {
+export function makeCase(tierId, caseIndex, { offset = 0, blocks = null, seed = Math.floor(Math.random() * 2 ** 32) } = {}) {
   const tier = TIERS[tierId], rng = makeRng(seed);
   const [lo, hi] = blockRange(tierId, offset);
-  let count = caseIndex === 0 ? lo : hi;
+  let count = blocks ?? (caseIndex === 0 ? lo : hi);
   const types = (offset > 0 ? tier.changesHard : tier.changes)[caseIndex % 2];
   for (let i = 1; i < 8000; i++) {
     if (i % 1000 === 0 && count > 4) count--; // 这么多块凑不出公平的题，就少放一块
-    const { cubes, palette } = build(rng, count, tier);
+    const pile = build(rng, count, tier);
+    if (!pile) continue;
+    const { cubes, palette } = pile;
     if (!cubes.some((q) => q.y > 0)) continue; // 至少搭两层，全铺在地上就不立体了
     if (!photosAreDistinct(cubes)) continue;
     if (cubes.some((q) => visibility(q, cubes, HOME_YAW) < tier.seen)) continue;

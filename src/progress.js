@@ -1,13 +1,14 @@
 // 关卡、星星、玩具和侦探等级。只算数，不碰画面，方便测试
 export const LEVELS = 6; // 每章六关
-export const CHAPTERS = ['chick', 'fox', 'owl', 'dragon'];
+export const CHAPTERS = ['chick', 'fox', 'owl', 'dragon', 'king'];
 export const TOYS = { // 每关一件玩具，过关就得到
   chick: [['ball', '沙滩球'], ['stacker', '彩虹套圈'], ['duck', '小黄鸭'], ['abc', '字母积木'], ['rainbow', '彩虹桥'], ['teddy', '玩具熊']],
   fox: [['crayons', '蜡笔筒'], ['xylophone', '小木琴'], ['book', '图画书'], ['balloons', '一束气球'], ['telescope', '望远镜'], ['train', '小火车头']],
   owl: [['hourglass', '沙漏'], ['magnifier', '放大镜'], ['globe', '地球仪'], ['plant', '大绿植'], ['boat', '小帆船'], ['castle', '城堡']],
   dragon: [['robot', '机器人'], ['chest', '百宝箱'], ['rocket', '火箭'], ['crown', '皇冠'], ['crystal', '大宝石'], ['trophy', '最强大脑奖杯']],
+  king: [['drum', '小军鼓'], ['lighthouse', '灯塔'], ['ufo', '飞碟'], ['windmill', '大风车'], ['carousel', '旋转木马'], ['throne', '怪兽王的宝座']],
 };
-export const RANKS = [[0, '见习侦探'], [6, '小侦探'], [18, '大侦探'], [36, '神探'], [54, '超级神探'], [72, '最强大脑']];
+export const RANKS = [[0, '见习侦探'], [6, '小侦探'], [18, '大侦探'], [36, '神探'], [54, '超级神探'], [72, '最强大脑'], [90, '传奇侦探']];
 
 export const caseOf = (level) => (level < LEVELS / 2 ? 0 : 1); // 前三关用这一档较容易的题，后三关用较难的
 export const starsOf = (tries) => tries.filter((t) => t === 1).length; // 第一次就答对，得一颗星
