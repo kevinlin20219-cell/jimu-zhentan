@@ -321,7 +321,7 @@ async function play(tierId, level) {
       log.push({ tries, sec: (performance.now() - t) / 1000 });
     }
     if (level >= G.LEVELS) { // 六关以后接着玩：只记关数
-      G.recordMore(save.levels, save.more, tierId, level); store();
+      if (G.starsOf(log.map((r) => r.tries)) >= G.PASS) { G.recordMore(save.levels, save.more, tierId, level); store(); }
       return finish(tierId, level, log);
     }
     const got = G.record(save.levels, tierId, level, G.starsOf(log.map((r) => r.tries)));
@@ -388,26 +388,30 @@ function drawRank(el, up = null) { // 侦探等级和离下一级还差几颗星
 
 function finish(tierId, level, log, got = null) {
   clean(); stage.setCubes(current.cubes); stage.frameTo('close', 500, insets());
-  screen('result'); stage.calm = false; sfx.win(); stage.burst(); stage.monsterRest();
-  const stars = G.starsOf(log.map((r) => r.tries));
-  const title = stars === 3 ? '超级大侦探！' : stars ? '破案成功！' : '案子破了，再练练！';
+  screen('result'); stage.calm = false; stage.monsterRest();
+  const stars = G.starsOf(log.map((r) => r.tries)), pass = stars >= G.PASS;
+  const open = level < G.currentLevel(save.levels, save.more, tierId), next = open ? level + 1 : level; // 这次没过、以前也没过，就留在这一关
+  if (pass) { sfx.win(); stage.burst(); }
+  const title = stars === 3 ? '超级大侦探！' : pass ? '破案成功！' : '还差一点！';
   headline($('rtitle'), title); speak(title);
   $('rows').innerHTML = STEPS.map((s, i) => `<div class="step">${star(log[i].tries === 1)}<b>${s.name}</b><small>${log[i].tries === 1 ? '第一次就答对' : log[i].tries === 2 ? '看提示后答对' : '看了答案'}</small><small>${s.skill}</small><small>${Math.round(log[i].sec)} 秒</small></div>`).join('');
-  if (got) drawRank($('rank'), got.rank);
+  if (!pass) $('rank').replaceChildren(node('p', 'up', open ? `这次 ${stars} 颗星，以前的成绩不变` : `这次 ${stars} 颗星，要 ${G.PASS} 颗星才能过关`));
+  else if (got) drawRank($('rank'), got.rank);
   else $('rank').replaceChildren(node('p', 'up', `${TIERS[tierId].name}第 ${level + 1} 关，过关！`));
   const old = save.tune[tierId] ?? 0, who = TIERS[tierId].name;
-  const amount = (o) => `${TIERS[tierId].climb ? blocksAt(tierId, level + 1, o) : rangeText(tierId, o)} 块`; // 下一关用几块
-  $('rnote').textContent = TIERS[tierId].climb ? `这一关用了 ${current.cubes.length} 块积木，下一关 ${amount(old)}` : `${who}现在用 ${rangeText(tierId, old)} 块积木`;
+  const amount = (o) => `${TIERS[tierId].climb ? blocksAt(tierId, next, o) : rangeText(tierId, o)} 块`; // 接下来用几块
+  const then = open ? '下一关' : '再试时';
+  $('rnote').textContent = TIERS[tierId].climb ? `这一关用了 ${current.cubes.length} 块积木${open ? `，下一关 ${amount(old)}` : ''}` : `${who}现在用 ${rangeText(tierId, old)} 块积木`;
   $('tune').replaceChildren(...[[-1, '太难了'], [0, '刚刚好'], [1, '太简单']].map(([d, text]) => {
     const b = button(text, () => {
       const o = Math.max(-2, Math.min(3, old + d));
       save.tune[tierId] = o; store();
       for (const x of $('tune').children) x.setAttribute('aria-pressed', x === b);
-      $('rnote').textContent = d ? `记下了，${who}下一关用 ${amount(o)}积木` : '记下了，下一关保持这个难度';
+      $('rnote').textContent = d ? `记下了，${who}${then}用 ${amount(o)}积木` : `记下了，${then}保持这个难度`;
     }, '');
     return b;
   }));
-  $('rgo').replaceChildren(button(`去第 ${level + 2} 关`, () => play(tierId, level + 1)), button('再玩一次', () => play(tierId, level), 'plain'), button('选关', () => openMap(tierId), 'plain'));
+  $('rgo').replaceChildren(...(open ? [button(`去第 ${level + 2} 关`, () => play(tierId, level + 1)), button('再玩一次', () => play(tierId, level), 'plain')] : [button('再试一次', () => play(tierId, level))]), button('选关', () => openMap(tierId), 'plain'));
 }
 
 // ---------- 关卡地图 ----------
@@ -423,7 +427,7 @@ function openMap(tierId) {
     b.append(node('i', '', String(i + 1)), toyImg(id), won ? starRow(done[i]) : node('small', '', TIERS[tierId].climb ? `${blocksAt(tierId, i, save.tune[tierId] ?? 0)} 块` : open ? '来挑战' : '未解锁'));
     return b;
   }));
-  const medal = node('div', `medal${G.hasMedal(levels, tierId) ? '' : ' none'}`, toyImg(tierId), node('p', '', G.hasMedal(levels, tierId) ? `${who}奖章到手！${G.chapterStars(levels, tierId)} / 18 颗星。后面还有关卡，想玩多少关都行` : `六关都过，就能得到${who}奖章。现在 ${G.chapterStars(levels, tierId)} / 18 颗星`));
+  const medal = node('div', `medal${G.hasMedal(levels, tierId) ? '' : ' none'}`, toyImg(tierId), node('p', '', G.hasMedal(levels, tierId) ? `${who}奖章到手！${G.chapterStars(levels, tierId)} / 18 颗星。后面还有关卡，想玩多少关都行` : `每关拿到 ${G.PASS} 颗星就过关，六关都过得${who}奖章。现在 ${G.chapterStars(levels, tierId)} / 18 颗星`));
   card(`${who}闯关`, [list, medal], button(`${go < G.LEVELS ? '开始' : '继续'}第 ${go + 1} 关`, () => play(tierId, go)), button('回首页', () => toHome(), 'plain'));
   document.body.dataset.screen = 'map'; $('card').classList.add('wide');
 }
