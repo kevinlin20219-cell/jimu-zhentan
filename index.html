@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>积木小侦探</title>
+<meta name="claude:search" content="一个 3D 儿童解谜游戏：小怪兽把宝石藏进积木堆，玩家分三步破案。先看照片猜它站在哪里，再用两盏灯的影子找出宝石在哪一块，最后在帐篷升起后找出被动过的积木。每关先限时看题再凭记忆作答，有小鸡、狐狸、猫头鹰、神龙四档难度，也可以自己搭积木出题考家人，练观察、空间想象和记忆。画面是 3D 玩具房间，有立体动物、小火车、彩色积木、圆台和马戏帐篷。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap">
+<link rel="stylesheet" href="src/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body data-screen="home">
+<canvas id="view" aria-label="3D 积木舞台"></canvas>
+
+<header id="hud">
+  <button id="home" class="round" aria-label="回到首页"></button>
+  <ol id="steps">
+    <li><span>照片</span></li>
+    <li><span>透视灯</span></li>
+    <li><span>谁动了</span></li>
+  </ol>
+  <button id="sound" class="round" aria-label="声音开关" aria-pressed="true"></button>
+</header>
+
+<figure id="photo" hidden><div id="shot"></div><div class="cover" aria-hidden="true">?</div><figcaption>小怪兽拍的照片</figcaption></figure>
+
+<section id="panel" aria-live="polite">
+  <p id="say"></p>
+  <div id="acts"></div>
+</section>
+
+<main id="title">
+  <h1>积木小侦探</h1>
+  <p id="load">玩具房间正在布置…</p>
+  <div id="tiers" hidden></div>
+  <div id="timebar" hidden><span>看题时间</span><div id="pace"></div><button id="make" class="big alt">我来出题</button></div>
+</main>
+
+<section id="result" hidden>
+  <h2 id="rtitle"></h2>
+  <div id="rows"></div>
+  <p id="rnote"></p>
+  <p class="ask">这一轮的难度怎么样？</p>
+  <div id="tune"></div>
+  <div class="go"><button id="again" class="big">再破两个案子</button><button id="back" class="plain">换一档</button></div>
+</section>
+
+<section id="card" hidden>
+  <h2 id="ctitle"></h2>
+  <div id="cbody"></div>
+  <div class="go" id="cgo"></div>
+</section>
+
+<div id="toast" role="status"></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
