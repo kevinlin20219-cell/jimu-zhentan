@@ -7,6 +7,7 @@ import { wood, paint, metal, glow, bake } from './materials.js';
 import { makeRoom } from './room.js';
 import { makeLetters } from './letters.js';
 import { ANIMALS, makeAnimal } from './animals.js';
+import { makeGift, makeStand } from './toys.js';
 
 const FLOOR = -0.55, PAD_R = 4.5, FLASH = 1.3;
 const DAY = new THREE.Color('#eeb98c'), DUSK = new THREE.Color('#33275a'), PLAIN = new THREE.Color('#efc696'); // PLAIN：拍照时的素色背景
@@ -18,6 +19,7 @@ const FRAMES = { // 每种镜头要装下的范围（世界单位的一半）
   lamp: { w: 5.2, h: 4.0, y: 0.95 },
   close: { w: 3.5, h: 3.2, y: 1.1 },
   tent: { w: 3.6, h: 3.9, y: 1.7 },
+  prize: { w: 2.7, h: 2.6, y: 1.55 },
 };
 export const ease = {
   inOut: (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2),
@@ -118,6 +120,43 @@ export class Stage {
     this.resize();
     this.last = performance.now();
     r.setAnimationLoop((now) => this.frame(now));
+  }
+
+  // ---------- 奖励 ----------
+  clearPrize() {
+    if (!this.prize) return;
+    this.table.remove(this.prize); this.prize.traverse((o) => o.geometry?.dispose()); this.prize = null;
+  }
+  showPrize(toy, { gold = false, wrapped = false } = {}) { // 玩具按大小缩放，放在小圆台上
+    this.clearPrize();
+    const g = (this.prize = new THREE.Group()), item = new THREE.Group(), inner = new THREE.Group(), stand = makeStand(gold);
+    inner.add(toy); inner.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(inner, true), z = b.getSize(new THREE.Vector3()), k = Math.min(2.5 / z.y, 2.7 / Math.max(z.x, z.z));
+    toy.position.sub(new THREE.Vector3((b.min.x + b.max.x) / 2, b.min.y, (b.min.z + b.max.z) / 2));
+    inner.scale.setScalar(k); item.add(inner); item.position.y = 0.33;
+    g.add(stand, item); g.rotation.y = -HOME_YAW; // 正面朝着玩家
+    this.table.add(g); this.prizeItem = item;
+    if (wrapped) { item.visible = false; this.gift = makeGift(); this.gift.base.position.y = 0.33; this.gift.lid.position.y = 1.98; g.add(this.gift.base, this.gift.lid); g.position.y = 9; }
+  }
+  warm() { // 礼物落下来时先在后台备好玩具的材质，打开那一下才不会卡
+    const r = this.renderer;
+    r.setRenderTarget(this.look.q.direct ? null : this.look.main);
+    const ready = r.compileAsync(this.prize, this.camera, this.scene).catch(() => {});
+    r.setRenderTarget(null);
+    return Promise.race([ready, new Promise((ok) => setTimeout(ok, 3000))]);
+  }
+  dropGift() { return this.tween(700, (k) => { this.prize.position.y = 9 * (1 - k); }, { ease: ease.bounce }); }
+  shakeGift() { return this.tween(700, (_, t) => { const a = Math.sin(t * Math.PI * 8) * 0.09 * (1 - t * 0.4); this.prize.rotation.z = a; this.prize.position.y = Math.abs(a) * 1.4; }).then(() => { this.prize.rotation.z = 0; this.prize.position.y = 0; }); }
+  async openGift() { // 盖子飞走，盒子缩下去，玩具跳出来
+    const { base, lid } = this.gift, item = this.prizeItem;
+    item.visible = true; item.scale.setScalar(0.001);
+    await Promise.all([
+      this.tween(800, (k, t) => { lid.position.set(k * 1.6, 1.98 + Math.sin(t * Math.PI * 0.75) * 3.2, -k * 1.4); lid.rotation.set(-k * 2.4, 0, -k * 3); lid.scale.setScalar(Math.max(0.001, 1 - t ** 4)); }, { ease: ease.out }),
+      this.tween(420, (k) => { base.scale.set(1 + k * 0.15, Math.max(0.001, 1 - k), 1 + k * 0.15); }, { delay: 180 }),
+      this.tween(760, (k) => { item.scale.setScalar(Math.max(0.001, k)); }, { ease: ease.back, delay: 260 }),
+      this.tween(900, (_, t) => { item.position.y = 0.33 + Math.sin(t * Math.PI) * 0.9; }, { delay: 260 }),
+    ]);
+    base.visible = lid.visible = false; item.position.y = 0.33; item.scale.setScalar(1);
   }
 
   // ---------- 循环和动画 ----------

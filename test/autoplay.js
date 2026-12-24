@@ -28,7 +28,7 @@ export async function lamp() { btn("去找"); await begin(); await until(() => h
 export async function gem() { if (has('看好了')) btn('看好了'); await until(() => has('就是它')); for (const g of G().case.gems) { await until(() => has('就是它')); pick(g); await S(1000); } await until(() => has('收好')); }
 export async function tent() { btn("收好"); await begin(); await until(() => has('记住了')); }
 export async function change() { if (has('记住了')) btn('记住了'); for (const a of G().case.change.answers) { await until(() => has('就是它')); pick(a); await S(900); } await until(() => has('继续')); }
-export const start = async (id) => { document.getElementById('tier-' + id).click(); await begin(); await until(() => has('看好了')); };
+export const start = async (id) => { document.getElementById('tier-' + id).click(); await S(300); cbtn('第'); await begin(); await until(() => has('看好了')); };
 // 我来出题：搭一堆固定的积木、拍照、藏宝石、捣蛋
 const cbtn = (t) => [...document.querySelectorAll('#cgo button')].find((b) => b.textContent.includes(t))?.click();
 const say = () => document.getElementById('say').textContent;
@@ -76,3 +76,13 @@ export async function solve() { cbtn('我来破案'); await begin(); await until
 // 等开场卡出现，按“开始”；已经在看题了就直接过
 export const opened = () => [...document.querySelectorAll('#cgo button')].some((b) => b.textContent === '开始') && !document.getElementById('card').hidden;
 export async function begin() { await until(() => opened() || has('看好了') || has('记住了')); if (opened()) { cbtn('开始'); await S(100); } }
+// 从看题一路答到结算，礼物也一起拆；返回拆礼物时的话
+export async function finishLevel(shots = async () => {}) {
+  const seen = [], over = () => document.body.dataset.screen === 'result';
+  await photo(); await lamp(); await gem(); await tent(); await change(); btn('继续');
+  while (true) {
+    await until(() => over() || has('打开礼物'));
+    if (over()) return seen;
+    await shots('gift'); btn('打开礼物'); await until(() => has('收进')); seen.push(say()); await S(400); await shots('toy'); btn('收进'); await S(200);
+  }
+}

@@ -241,6 +241,18 @@ const PICTURES = [
 
 // ---------- 家具和玩具 ----------
 
+function robot() {
+  const r = new THREE.Group(), steel = () => metal('#9fbccb'), dark = () => metal('#5d7f92');
+  r.add(box(0.95, 0.92, 0.7, steel(), [0, 0.78, 0], 0.12), box(0.8, 0.62, 0.62, steel(), [0, 1.6, 0], 0.14), cyl(0.12, 0.12, 0.14, dark(), [0, 1.26, 0]), cyl(0.025, 0.025, 0.24, dark(), [0, 2.0, 0]), sph(0.09, RED, [0, 2.14, 0]), box(0.56, 0.4, 0.06, toy('#20414f'), [0, 0.86, 0.35], 0.04), ring(0.09, 0.03, GOLD, [0.14, 0.86, 0.39], { seg: 18 }), box(0.18, 0.05, 0.04, toy('#ff8a6b'), [-0.13, 0.92, 0.39], 0.02), box(0.18, 0.05, 0.04, toy('#7be0a0'), [-0.13, 0.81, 0.39], 0.02), box(0.42, 0.06, 0.05, toy('#20414f'), [0, 1.44, 0.31], 0.02));
+  for (const s of [-1, 1]) r.add(cyl(0.13, 0.13, 0.08, dark(), [s * 0.18, 1.66, 0.31], FLAT), cyl(0.12, 0.12, 0.16, dark(), [s * 0.44, 1.6, 0], { rot: [0, 0, PI / 2] }), sph(0.15, dark(), [s * 0.56, 1.08, 0]), cyl(0.1, 0.1, 0.55, steel(), [s * 0.62, 0.76, 0.06], { rot: [-0.2, 0, s * 0.12] }), ring(0.11, 0.05, GOLD, [s * 0.66, 0.42, 0.14], { arc: 4.6, rot: [0, PI / 2, 1] }), box(0.3, 0.3, 0.46, dark(), [s * 0.24, 0.16, 0.04], 0.07));
+  return r;
+}
+function globe() {
+  const g = group(cyl(0.44, 0.5, 0.1, wood(WALNUT), [0, 0.05, 0]), cyl(0.07, 0.16, 0.2, metal(GOLD), [0, 0.18, 0]), sph(0.6, toy('#3f97c9'), [0, 0.95, 0]), ring(0.72, 0.04, metal(GOLD), [0, 0.95, 0], { arc: PI * 1.12, rot: [0, 0, -PI * 0.55] }), sph(0.06, metal(GOLD), [0.1, 1.66, 0]));
+  for (const [a, b, sx, sy] of [[0.3, 0.35, 0.3, 0.2], [-0.5, 0.1, 0.2, 0.32], [0.75, -0.25, 0.22, 0.26], [-0.9, 0.55, 0.26, 0.14], [0.1, -0.6, 0.2, 0.12]]) g.add(sph(1, toy('#62ad63'), [Math.sin(a) * Math.cos(b) * 0.5, 0.95 + Math.sin(b) * 0.5, Math.cos(a) * Math.cos(b) * 0.5], [sx, sy, 0.14], { rot: [-b, a, 0, 'YXZ'], seg: 16 }));
+  return g;
+}
+
 function shelf() {
   const g = new THREE.Group(), W = 6.4, H = 7.4;
   g.add(box(W, H, 0.14, wood('#b98350'), [0, H / 2, -0.62], 0.02), box(W + 0.7, 0.24, 1.7, wood(OAK), [0, H + 0.02, 0.02]), box(W + 0.3, 0.3, 1.5, wood(OAK), [0, 0.12, 0]));
@@ -257,20 +269,13 @@ function shelf() {
     }
   };
   row(0.28, -3, -0.35, 1); row(2.66, 0.2, 2.9, 7); row(5.06, -3, -0.9, 12);
-  // 机器人
-  const r = new THREE.Group(), steel = () => metal('#9fbccb'), dark = () => metal('#5d7f92');
-  r.add(box(0.95, 0.92, 0.7, steel(), [0, 0.78, 0], 0.12), box(0.8, 0.62, 0.62, steel(), [0, 1.6, 0], 0.14), cyl(0.12, 0.12, 0.14, dark(), [0, 1.26, 0]), cyl(0.025, 0.025, 0.24, dark(), [0, 2.0, 0]), sph(0.09, RED, [0, 2.14, 0]), box(0.56, 0.4, 0.06, toy('#20414f'), [0, 0.86, 0.35], 0.04), ring(0.09, 0.03, GOLD, [0.14, 0.86, 0.39], { seg: 18 }), box(0.18, 0.05, 0.04, toy('#ff8a6b'), [-0.13, 0.92, 0.39], 0.02), box(0.18, 0.05, 0.04, toy('#7be0a0'), [-0.13, 0.81, 0.39], 0.02), box(0.42, 0.06, 0.05, toy('#20414f'), [0, 1.44, 0.31], 0.02));
-  for (const s of [-1, 1]) r.add(cyl(0.13, 0.13, 0.08, dark(), [s * 0.18, 1.66, 0.31], FLAT), cyl(0.12, 0.12, 0.16, dark(), [s * 0.44, 1.6, 0], { rot: [0, 0, PI / 2] }), sph(0.15, dark(), [s * 0.56, 1.08, 0]), cyl(0.1, 0.1, 0.55, steel(), [s * 0.62, 0.76, 0.06], { rot: [-0.2, 0, s * 0.12] }), ring(0.11, 0.05, GOLD, [s * 0.66, 0.42, 0.14], { arc: 4.6, rot: [0, PI / 2, 1] }), box(0.3, 0.3, 0.46, dark(), [s * 0.24, 0.16, 0.04], 0.07));
-  // 地球仪
-  const globe = group(cyl(0.44, 0.5, 0.1, wood(WALNUT), [0, 0.05, 0]), cyl(0.07, 0.16, 0.2, metal(GOLD), [0, 0.18, 0]), sph(0.6, toy('#3f97c9'), [0, 0.95, 0]), ring(0.72, 0.04, metal(GOLD), [0, 0.95, 0], { arc: PI * 1.12, rot: [0, 0, -PI * 0.55] }), sph(0.06, metal(GOLD), [0.1, 1.66, 0]));
-  for (const [a, b, sx, sy] of [[0.3, 0.35, 0.3, 0.2], [-0.5, 0.1, 0.2, 0.32], [0.75, -0.25, 0.22, 0.26], [-0.9, 0.55, 0.26, 0.14], [0.1, -0.6, 0.2, 0.12]]) globe.add(sph(1, toy('#62ad63'), [Math.sin(a) * Math.cos(b) * 0.5, 0.95 + Math.sin(b) * 0.5, Math.cos(a) * Math.cos(b) * 0.5], [sx, sy, 0.14], { rot: [-b, a, 0, 'YXZ'], seg: 16 }));
   // 藤编篮、存钱罐、小台灯
   const basket = new THREE.Group();
   for (let i = 0; i < 7; i++) basket.add(ring(0.62 + i * 0.022, 0.075, wood(i % 2 ? '#c9985e' : '#b5834b'), [0, 0.08 + i * 0.13, 0], { ...FLAT, scale: [1.25, 1, 1], t: 8 }));
   for (const [x, z, c] of [[-0.35, 0, RED], [0.3, 0.1, GOLD], [0, -0.15, BLUE], [0.05, 0.25, GREEN]]) basket.add(sph(0.33, c, [x, 0.92, z]));
   const pig = group(sph(0.42, PINK, [0, 0.48, 0], [1.2, 1, 1]), cyl(0.15, 0.17, 0.14, toy('#e57d9d'), [0.5, 0.5, 0], { rot: [0, 0, PI / 2] }), box(0.2, 0.02, 0.05, toy('#6b2f45'), [0, 0.9, 0], 0.01));
   for (const s of [-1, 1]) pig.add(mesh(new THREE.ConeGeometry(0.1, 0.18, 12), toy('#e57d9d'), [0.28, 0.9, s * 0.2], { rot: [s * 0.4, 0, -0.3] }), sph(0.035, '#2b1730', [0.44, 0.62, s * 0.14]), cyl(0.09, 0.09, 0.2, toy('#e57d9d'), [0.24, 0.1, s * 0.2]), cyl(0.09, 0.09, 0.2, toy('#e57d9d'), [-0.24, 0.1, s * 0.2]));
-  g.add(at(r, 1.55, 0.27, 0.08), at(globe, -1.75, 2.66, 0.1), at(basket, 0.2, 0.27, 0.1, 0, 0.68), at(pig, 2.35, 5.06, 0.15, -1.1), at(teddy(), 0.8, 5.06, 0.05, 0.1, 0.58));
+  g.add(at(robot(), 1.55, 0.27, 0.08), at(globe(), -1.75, 2.66, 0.1), at(basket, 0.2, 0.27, 0.1, 0, 0.68), at(pig, 2.35, 5.06, 0.15, -1.1), at(teddy(), 0.8, 5.06, 0.05, 0.1, 0.58));
   bake(g);
   g.add(boxes(books, 'cloth', false, 0.05), boxes(bands, 'metal', false, 0.02));
   // 书架顶上的月亮灯
@@ -498,6 +503,7 @@ function train() {
     clock += 0.006;
     puffs.forEach((p, i) => { const t = (clock + i / 4) % 1, a = angle + 0.055 - t * 0.2; p.position.set(Math.sin(a) * TRACK, Y + 1.72 + t * 1.5, Math.cos(a) * TRACK); p.scale.setScalar(0.4 + t * 1.5); p.material.opacity = 0.6 * (1 - t) * Math.min(1, t * 8); });
   };
+  g.userData.cars = cars;
   g.userData.run(2.4);
   return g;
 }
@@ -525,3 +531,6 @@ export function makeRoom() {
   g.userData = { toys, train: t, dust: specks };
   return g;
 }
+
+// 做奖励玩具时也用这些零件和模型
+export { box, cyl, sph, ring, tube, slab, lathe, at, group, starShape, FLAT, robot, globe, teddy, rainbow, beachBall, castle, rocket, abcBlocks, xylophone, balloons, ringStacker, plant, toyChest, crayons, book, train };

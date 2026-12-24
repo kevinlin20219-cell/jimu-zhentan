@@ -4,11 +4,12 @@ import { makeOwnCase, OPPONENTS } from './maker.js';
 import { ICONS } from './animals.js';
 import { makeLetters, canWrite } from './letters.js';
 import { makeTent } from './props.js';
+import { makeToy, makeMedal } from './toys.js';
+import * as G from './progress.js';
 import { makeLine } from './intro.js';
 import { sfx, speak, hush, setSound, unlock } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
-const CASES = 2;
 const STEPS = [
   { id: 'photo', name: '怪兽的照片', skill: '空间想象' },
   { id: 'lamp', name: '透视灯', skill: '立体感知' },
@@ -20,6 +21,7 @@ const SAVE = 'brainview.v1';
 const PACES = [['slow', '宽松', 1.6], ['normal', '标准', 1], ['fast', '紧张', 0.6], ['off', '不限时', 0]];
 const save = { tune: {}, pace: 'normal', muted: false };
 try { Object.assign(save, JSON.parse(localStorage.getItem(SAVE) || '{}')); } catch {}
+save.levels = G.tidy(save.levels); save.more = G.tidyMore(save.more);
 const store = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch {} };
 
 const stage = new Stage($('view'));
@@ -44,14 +46,14 @@ function segment(options, value, change) {
   s.set = set; set(value);
   return s;
 }
-function screen(name) { $('toast').classList.remove('on'); document.body.dataset.screen = name; $('result').hidden = name !== 'result'; $('card').hidden = name !== 'card'; }
+function screen(name) { $('toast').classList.remove('on'); document.body.dataset.screen = name; $('result').hidden = name !== 'result'; $('card').hidden = name !== 'card' && name !== 'map'; $('card').classList.remove('wide'); }
 function markStep(i) { [...$('steps').children].forEach((li, n) => { li.className = n === i ? 'now' : n < i ? 'done' : ''; }); }
 
 // 没被界面挡住的画面区域
 function insets() {
-  const s = document.body.dataset.screen, tall = portrait();
-  if (s === 'home') return { t: tall ? 70 : 12, r: 8, b: innerHeight - $('timebar').getBoundingClientRect().top + 34, l: 8 };
-  const o = { t: 72, r: 10, b: innerHeight - $('panel').getBoundingClientRect().top + 8, l: 10 };
+  const tall = portrait(), below = (el) => { const b = el.getBoundingClientRect(); return b.height ? innerHeight - b.top : 130; }; // 卡片盖着时量不到，就用大概的高度
+  if (stage.lobby.visible) return { t: tall ? 70 : 12, r: 8, b: below($('timebar')) + 34, l: 8 };
+  const o = { t: 72, r: 10, b: below($('panel')) + 8, l: 10 };
   if (!$('photo').hidden) {
     const p = $('photo');
     if (tall) o.t = p.offsetTop + p.offsetHeight - 30; else o.l = p.offsetLeft + p.offsetWidth;
@@ -101,11 +103,11 @@ const chooseCube = () => ask((ok) => {
   stage.onTap = ({ cube }) => { if (!cube) return; chosen = cube; stage.select(cube); yes.disabled = false; sfx.tap(); };
 });
 
-// ---------- 每关的老师开场 ----------
-async function opening(i) {
+// ---------- 每一步的老师开场 ----------
+async function opening(i, level = null) {
   const line = makeLine(i), icon = img(pics[['camera', 'bulb', 'tent'][i]]);
   icon.className = 'badge';
-  const no = document.createElement('p'); no.className = 'no'; no.textContent = `第${'一二三'[i]}关`;
+  const no = document.createElement('p'); no.className = 'no'; no.textContent = `${level === null ? '' : `第 ${level + 1} 关　`}第${'一二三'[i]}步`;
   stage.blocks.visible = false; // 还没开始计时，先不让看积木
   try {
     await ask((ok) => {
@@ -116,7 +118,7 @@ async function opening(i) {
   acts(); screen('game');
 }
 
-// ---------- 第一关：怪兽的照片 ----------
+// ---------- 第一步：怪兽的照片 ----------
 async function photoStep(k, tier) {
   stage.duck.visible = false;
   $('shot').replaceChildren(stage.snap(k.spot)); $('photo').hidden = false; $('photo').className = '';
@@ -162,7 +164,7 @@ async function photoStep(k, tier) {
   }
 }
 
-// ---------- 第二关：透视灯 ----------
+// ---------- 第二步：透视灯 ----------
 async function lampStep(k, tier) {
   const gems = k.cubes.filter((q) => k.gems.includes(key(q))), n = gems.length;
   const info = { cubes: k.cubes, gems, grid: k.tierId === 'chick' || k.tierId === 'fox' };
@@ -232,7 +234,7 @@ async function lampStep(k, tier) {
   return right ? tries : 3;
 }
 
-// ---------- 第三关：谁动了积木 ----------
+// ---------- 第三步：谁动了积木 ----------
 async function changeStep(k, tier) {
   const { change } = k, many = change.answers.length > 1;
   stage.duck.visible = tier.marker;
@@ -299,35 +301,60 @@ async function changeStep(k, tier) {
   return right ? tries : 3;
 }
 
-// ---------- 一轮：两个案子，每个三关 ----------
-async function play(tierId) {
+// ---------- 一关：一个案子，分三步破 ----------
+async function play(tierId, level) {
   stop(); const id = run;
-  const tier = TIERS[tierId], offset = save.tune[tierId] ?? 0, log = [];
+  const tier = TIERS[tierId], log = [];
   try {
-    for (let c = 0; c < CASES; c++) {
-      screen('game'); markStep(0); clean();
-      const k = (current = makeCase(tierId, c, { offset }));
-      say(`第 ${c + 1} 个案子，开始！`); acts();
-      stage.turnTo(HOME_YAW, 400);
-      stage.frameTo('close', 700, insets());
-      await on(stage.monsterHide());
-      sfx.drop(k.cubes.length);
-      await on(stage.setCubes(k.cubes, { drop: true })); await on(stage.wait(500));
-      for (const [i, step] of [photoStep, lampStep, changeStep].entries()) {
-        markStep(i);
-        await opening(i);
-        const t = performance.now(), tries = await step(k, tier);
-        log.push({ step: i, tries, sec: (performance.now() - t) / 1000 });
-      }
+    screen('game'); markStep(0); clean();
+    const k = (current = makeCase(tierId, G.caseOf(level), { offset: save.tune[tierId] ?? 0 }));
+    say(`${tier.name}第 ${level + 1} 关，开始！`); acts();
+    stage.turnTo(HOME_YAW, 400);
+    stage.frameTo('close', 700, insets());
+    await on(stage.monsterHide());
+    sfx.drop(k.cubes.length);
+    await on(stage.setCubes(k.cubes, { drop: true })); await on(stage.wait(500));
+    for (const [i, step] of [photoStep, lampStep, changeStep].entries()) {
+      markStep(i);
+      await opening(i, level);
+      const t = performance.now(), tries = await step(k, tier);
+      log.push({ tries, sec: (performance.now() - t) / 1000 });
     }
-    finish(tierId, log);
+    if (level >= G.LEVELS) { // 六关以后接着玩：只记关数
+      G.recordMore(save.levels, save.more, tierId, level); store();
+      return finish(tierId, level, log);
+    }
+    const got = G.record(save.levels, tierId, level, G.starsOf(log.map((r) => r.tries)));
+    store(); // 先存好再演出，中途退出也不会丢
+    await rewards(tierId, level, got);
+    finish(tierId, level, log, got);
   } catch (e) { if (e !== STOP) { console.error(e); if (id === run) toHome(); } }
+}
+
+// ---------- 奖励：礼物盒落下来，打开是玩具或奖章 ----------
+async function rewards(tierId, level, got) {
+  const name = G.TOYS[tierId][level][1], list = [];
+  if (got.toy) list.push([makeToy(G.TOYS[tierId][level][0]), got.gold, got.gold ? `三颗星！得到「${name}」，还有金底座！` : `过关啦！得到「${name}」！`]);
+  else if (got.gold) list.push([makeToy(G.TOYS[tierId][level][0]), true, `三颗星！「${name}」换上了金底座！`]);
+  if (got.medal) list.push([makeMedal(tierId), true, `六关全过！得到${TIERS[tierId].name}奖章！`]);
+  for (const [i, [toy, gold, text]] of list.entries()) {
+    screen('toy'); clean(); acts(); stage.setCubes([]); stage.turnTo(HOME_YAW, 300);
+    say(i ? '咦，还有一份礼物！' : '小怪兽认输了，留下一份礼物……');
+    stage.showPrize(toy, { gold, wrapped: true });
+    await on(Promise.all([stage.monsterHide(), stage.frameTo('prize', 600, insets())]));
+    sfx.drop(2); await on(Promise.all([stage.dropGift(), stage.warm()]));
+    await ask((ok) => { acts(button('打开礼物', ok)); stage.onTap = () => ok(); });
+    acts(); sfx.shake(); await on(stage.shakeGift());
+    sfx.win(); stage.burst(); say(text); await on(stage.openGift());
+    stage.free = true; stage.spin = 0.5;
+    try { await next('收进玩具柜'); } finally { stage.free = false; stage.spin = 0; }
+  }
 }
 
 function clean() { // 不管停在哪一步，都把舞台收拾干净
   stage.tweens.clear();
   stage.onTap = null; stage.free = false; stage.spin = 0; stage.lift = 0;
-  stage.rays([]); stage.showTargets([]); stage.gems.clear(); stage.tent.visible = false; stage.rig.visible = stage.toys.visible = true; stage.duck.visible = false;
+  stage.clearPrize(); stage.rays([]); stage.showTargets([]); stage.gems.clear(); stage.tent.visible = false; stage.rig.visible = stage.toys.visible = true; stage.duck.visible = false;
   for (const o of [...Object.values(stage.walls), ...Object.values(stage.lamps)]) { o.visible = false; o.position.y = -6; }
   for (const p of stage.pads.values()) { p.visible = false; p.scale.setScalar(0.001); }
   stage.lobby.visible = false; stage.calm = true; stage.dusk(false, 1); stage.flash.intensity = 0; $('photo').hidden = true;
@@ -342,38 +369,90 @@ function drawPics() {
   for (const id of Object.keys(ICONS)) pics[id] = stage.thumb(ICONS[id](), id === 'star' ? { turn: -0.25, tilt: 0.1 } : {});
   pics.tent = stage.thumb(makeTent(), { turn: 0, tilt: 0.25 });
   [...$('steps').children].forEach((li, i) => li.prepend(img(pics[['camera', 'bulb', 'tent'][i]])));
-  $('home').replaceChildren(img(pics.house)); $('sound').replaceChildren(img(pics.bell));
+  $('home').replaceChildren(img(pics.house)); $('sound').replaceChildren(img(pics.bell)); $('bag').prepend(img('./pics/chest.webp'));
 }
+const toyImg = (id) => { const i = img(`./pics/${id}.webp`); i.className = 'toy'; return i; }; // 提前拍好的照片，见 tools/toy-photos.mjs
 function headline(el, text) { // 有字形就用立体字，没有就用普通字
   if (!canWrite(text)) return void (el.textContent = text);
   el.replaceChildren(img(stage.thumb(makeLetters(text, { front: '#ffc21a', back: '#5a2a6b', edge: 0.075, depth: 0.16 }), { w: 60 * [...text].length, h: 76, turn: -0.12, tilt: 0.12 }), text));
 }
 
-function finish(tierId, log) {
+const node = (tag, cls, ...kids) => { const e = document.createElement(tag); e.className = cls; e.append(...kids); return e; };
+const starRow = (n) => { const e = node('span', 'stars'); e.innerHTML = [0, 1, 2].map((i) => star(i < n)).join(''); return e; };
+
+function drawRank(el, up = null) { // 侦探等级和离下一级还差几颗星
+  const stars = G.allStars(save.levels), k = G.rankOf(stars), bar = node('div', 'bar', node('i', ''));
+  bar.firstChild.style.width = `${k.next ? ((stars - k.from) / (k.to - k.from)) * 100 : 100}%`;
+  el.replaceChildren(node('p', up ? 'up' : '', up ? `升级了！你现在是「${k.name}」` : `侦探等级：${k.name}`), bar, node('small', '', k.next ? `一共 ${stars} 颗星，再得 ${k.to - stars} 颗升到「${k.next}」` : `${stars} 颗星全部集齐！`));
+}
+
+function finish(tierId, level, log, got = null) {
+  clean(); stage.setCubes(current.cubes); stage.frameTo('close', 500, insets());
   screen('result'); stage.calm = false; sfx.win(); stage.burst(); stage.monsterRest();
-  const points = (t) => Math.max(0, 3 - t);
-  const total = log.reduce((s, r) => s + points(r.tries), 0), first = log.filter((r) => r.tries === 1).length;
-  const title = total >= 11 ? '超级大侦探！' : total >= 7 ? '破案成功！' : '案子破了，再练练！';
+  const stars = G.starsOf(log.map((r) => r.tries));
+  const title = stars === 3 ? '超级大侦探！' : stars ? '破案成功！' : '案子破了，再练练！';
   headline($('rtitle'), title); speak(title);
-  $('rows').innerHTML = STEPS.map((s, i) => {
-    const mine = log.filter((r) => r.step === i), got = mine.reduce((n, r) => n + points(r.tries), 0);
-    const sec = Math.round(mine.reduce((n, r) => n + r.sec, 0) / mine.length);
-    return `<div class="row"><div><b>${s.name}</b><small>${s.skill}</small></div><small>平均 ${sec} 秒</small><div>${[0, 1, 2, 3].map((n) => star(n < got)).join('')}</div></div>`;
-  }).join('');
-  const old = save.tune[tierId] ?? 0;
-  const range = (o) => rangeText(tierId, o);
-  $('rnote').textContent = `${TIERS[tierId].name}档，${range(old)} 块积木，6 题里第一次就答对 ${first} 题`;
-  const options = [[-1, '太难了'], [0, '刚刚好'], [1, '太简单']];
-  $('tune').replaceChildren(...options.map(([d, text]) => {
+  $('rows').innerHTML = STEPS.map((s, i) => `<div class="step">${star(log[i].tries === 1)}<b>${s.name}</b><small>${log[i].tries === 1 ? '第一次就答对' : log[i].tries === 2 ? '看提示后答对' : '看了答案'}</small><small>${s.skill}</small><small>${Math.round(log[i].sec)} 秒</small></div>`).join('');
+  if (got) drawRank($('rank'), got.rank);
+  else $('rank').replaceChildren(node('p', 'up', `${TIERS[tierId].name}第 ${level + 1} 关，过关！`));
+  const old = save.tune[tierId] ?? 0, who = TIERS[tierId].name;
+  $('rnote').textContent = `${who}现在用 ${rangeText(tierId, old)} 块积木`;
+  $('tune').replaceChildren(...[[-1, '太难了'], [0, '刚刚好'], [1, '太简单']].map(([d, text]) => {
     const b = button(text, () => {
       const o = Math.max(-2, Math.min(3, old + d));
       save.tune[tierId] = o; store();
       for (const x of $('tune').children) x.setAttribute('aria-pressed', x === b);
-      $('rnote').textContent = d ? `记下了，${TIERS[tierId].name}档下一轮用 ${range(o)} 块积木` : '记下了，下一轮保持这个难度';
+      $('rnote').textContent = d ? `记下了，${who}下一关用 ${rangeText(tierId, o)} 块积木` : '记下了，下一关保持这个难度';
     }, '');
     return b;
   }));
-  $('again').onclick = () => { unlock(); sfx.tap(); play(tierId); };
+  $('rgo').replaceChildren(button(`去第 ${level + 2} 关`, () => play(tierId, level + 1)), button('再玩一次', () => play(tierId, level), 'plain'), button('选关', () => openMap(tierId), 'plain'));
+}
+
+// ---------- 关卡地图 ----------
+function backdrop() { if (stage.lobby.visible) stop(); else toHome(); } // 地图和玩具柜后面都是首页的房间
+function openMap(tierId) {
+  backdrop();
+  const levels = save.levels, done = levels[tierId], go = G.currentLevel(levels, save.more, tierId), who = TIERS[tierId].name;
+  const list = node('div', 'levels', ...G.TOYS[tierId].map(([id, name], i) => {
+    const open = G.isOpen(levels, tierId, i), won = i < done.length;
+    const b = button('', () => play(tierId, i), `level${won ? ' won' : ''}${done[i] === 3 ? ' gold' : ''}${open && !won ? ' now' : ''}`);
+    b.disabled = !open;
+    b.setAttribute('aria-label', `第 ${i + 1} 关，${won ? `${done[i]} 颗星，玩具是${name}` : open ? '还没玩过' : '还没解锁'}`);
+    b.append(node('i', '', String(i + 1)), toyImg(id), won ? starRow(done[i]) : node('small', '', open ? '来挑战' : '未解锁'));
+    return b;
+  }));
+  const medal = node('div', `medal${G.hasMedal(levels, tierId) ? '' : ' none'}`, toyImg(tierId), node('p', '', G.hasMedal(levels, tierId) ? `${who}奖章到手！${G.chapterStars(levels, tierId)} / 18 颗星。后面还有关卡，想玩多少关都行` : `六关都过，就能得到${who}奖章。现在 ${G.chapterStars(levels, tierId)} / 18 颗星`));
+  card(`${who}闯关`, [list, medal], button(`${go < G.LEVELS ? '开始' : '继续'}第 ${go + 1} 关`, () => play(tierId, go)), button('回首页', () => toHome(), 'plain'));
+  document.body.dataset.screen = 'map'; $('card').classList.add('wide');
+}
+
+// ---------- 玩具柜 ----------
+function openCabinet() {
+  backdrop();
+  const levels = save.levels, rank = node('div', ''); rank.id = 'crank'; drawRank(rank);
+  const item = (cls, id, name, has, gold, where) => {
+    const b = button('', () => (has ? showToy(id, name, gold) : toast(where)), `${cls}${has ? '' : ' none'}${gold ? ' gold' : ''}`);
+    b.setAttribute('aria-label', has ? name : `还没得到：${where}`); b.append(toyImg(id));
+    return b;
+  };
+  const shelves = G.CHAPTERS.map((c) => node('div', 'shelf', item('prize medalist', c, `${TIERS[c].name}奖章`, G.hasMedal(levels, c), false, `${TIERS[c].name}六关都过就能得到`),
+    ...G.TOYS[c].map(([id, name], i) => item('prize', id, name, i < levels[c].length, levels[c][i] === 3, `${TIERS[c].name}第 ${i + 1} 关的礼物`))));
+  const n = G.CHAPTERS.reduce((s, c) => s + levels[c].length, 0);
+  card('我的玩具柜', [rank, node('div', 'cabinet', ...shelves), node('p', 'tip', n ? `有 ${n} 件玩具，点一件拿出来玩` : '还没有玩具，过一关就能得到一件')], button('回首页', () => toHome()));
+  document.body.dataset.screen = 'map'; $('card').classList.add('wide');
+}
+async function showToy(id, name, gold) { // 从柜子里拿出来，转着看
+  stop();
+  try {
+    screen('toy'); clean(); acts(); stage.setCubes([]); stage.monsterHide(); stage.turnTo(HOME_YAW, 300);
+    stage.showPrize(TIERS[id] ? makeMedal(id) : makeToy(id), { gold: gold || !!TIERS[id] });
+    say(`${name}，用手指转着看！`);
+    await on(stage.frameTo('prize', 600, insets()));
+    stage.free = true; stage.spin = 0.5;
+    await next('放回玩具柜');
+    openCabinet();
+  } catch (e) { if (e !== STOP) { console.error(e); toHome(); } }
 }
 
 // ---------- 我来出题 ----------
@@ -419,11 +498,13 @@ async function duel() {
 // ---------- 首页 ----------
 const rangeText = (id, o) => [...new Set(blockRange(id, o))].join('～');
 function drawTiers() {
+  $('bag').lastElementChild.innerHTML = `${star(true)}${G.allStars(save.levels)}`;
   $('pace').replaceChildren(segment(PACES.map(([id, text]) => [id, text]), save.pace, (v) => { save.pace = v; store(); }));
   $('tiers').replaceChildren(...Object.entries(TIERS).map(([id, t]) => {
-    const b = button('', () => { stage.heroHop(id); play(id); }, 'tier');
-    b.id = `tier-${id}`; b.setAttribute('aria-label', `${t.name}档，${t.who}`);
-    b.innerHTML = `<span><b>${t.name}</b>${rangeText(id, save.tune[id] ?? 0)} 块</span>`;
+    const b = button('', () => { stage.heroHop(id); openMap(id); }, 'tier');
+    b.id = `tier-${id}`; b.setAttribute('aria-label', `${t.name}，${t.who}，过了 ${G.currentLevel(save.levels, save.more, id)} 关`);
+    const at = G.currentLevel(save.levels, save.more, id);
+    b.innerHTML = `<span><b>${t.name}</b>${at < G.LEVELS ? `${at} / ${G.LEVELS} 关` : `第 ${at + 1} 关`}</span>`;
     b.onpointerenter = b.onfocus = () => stage.heroHop(id);
     return b;
   }));
@@ -440,7 +521,7 @@ stage.onFrame = () => {
 };
 
 function toHome(ms = 700) {
-  stop(); clean(); drawTiers(); screen('home');
+  stop(); clean(); stage.lobby.visible = true; drawTiers(); screen('home');
   stage.setCubes(makeCase('fox', 1).cubes, { drop: true });
   stage.duck.visible = true; stage.free = true; stage.spin = 0.25;
   stage.monster.visible = false;
@@ -450,11 +531,11 @@ function toHome(ms = 700) {
 
 $('home').onclick = () => { sfx.tap(); toHome(); };
 $('make').onclick = () => { unlock(); sfx.tap(); duel(); };
-$('back').onclick = () => { sfx.tap(); toHome(); };
+$('bag').onclick = () => { unlock(); sfx.tap(); openCabinet(); };
 const drawSound = () => { $('sound').setAttribute('aria-pressed', !save.muted); setSound(!save.muted); };
 $('sound').onclick = () => { save.muted = !save.muted; store(); drawSound(); unlock(); sfx.tap(); };
 stage.onBlockedDrag = () => { if (document.body.dataset.screen === 'game') toast('现在不能转，用脑袋转转看！'); };
-addEventListener('resize', () => { if (document.body.dataset.screen === 'home') { stage.layoutLobby(); stage.lobbyView(1, insets()); } else { stage.insets = insets(); stage.project(); } });
+addEventListener('resize', () => { if (stage.lobby.visible) { stage.layoutLobby(); stage.lobbyView(1, insets()); } else { stage.insets = insets(); stage.project(); } });
 
 drawPics(); drawSound();
 $('load').hidden = true; $('tiers').hidden = $('timebar').hidden = false;
